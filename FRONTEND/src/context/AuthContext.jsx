@@ -1,5 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
-import { setaccesstoken } from "../utils/axiosInstance";
+import {
+  setaccesstoken,
+  setAuthFailureHandler,
+} from "../utils/axiosInstance";
 import { refreshapi, meapi, logoutapi } from "../api/auth.api";
 
 const AuthContext = createContext(null);
@@ -9,13 +12,18 @@ export const AuthProvider = ({ children }) => {
   const [loading, setloading] = useState(true);
 
   useEffect(() => {
+    setAuthFailureHandler(() => {
+      setaccesstoken(null);
+      setuser(null);
+    });
+
     const trypersistentlogin = async () => {
       try {
         const data = await refreshapi();
         setaccesstoken(data.accesstoken);
         const meres = await meapi();
         setuser(meres.user);
-      } catch (err) {
+      } catch {
         setuser(null);
         setaccesstoken(null);
       } finally {
@@ -33,7 +41,7 @@ export const AuthProvider = ({ children }) => {
   const logout = async () => {
     try {
       await logoutapi();
-    } catch (err) {
+    } catch {
       // ignore
     }
     setaccesstoken(null);

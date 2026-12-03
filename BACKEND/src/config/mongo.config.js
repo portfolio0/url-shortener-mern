@@ -4,7 +4,11 @@ import mongoose from "mongoose";
 
 const connectdb = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
+    await mongoose.connect(process.env.MONGO_URI, {
+      maxPoolSize: 50,
+      minPoolSize: 5,
+      serverSelectionTimeoutMS: 5000,
+    });
     console.log("database connected successfully ✅🚀");
   } catch (error) {
     console.error("error failed to connect database", error);

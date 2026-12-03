@@ -21,6 +21,10 @@ const userschema = new mongoose.Schema(
     refreshtoken: {
       type: String,
     },
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true },
 );

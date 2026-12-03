@@ -3,10 +3,16 @@ import dotenv from "dotenv";
 import cors from "cors";
 import cookieparser from "cookie-parser";
 
+import mongoose from "mongoose";
 import connectdb from "./src/config/mongo.config.js";
 import shorturlroute from "./src/routes/shorturl.route.js";
 import authroute from "./src/routes/auth.route.js";
 import { redirectfromshorturl } from "./src/controller/shorturl.controller.js";
+import { redirectLimiter } from "./src/middleware/ratelimit.middleware.js";
+import {
+  startClickFlushWorker,
+  stopClickFlushWorker,
+} from "./src/services/clickBuffer.service.js";
 import { errorhandler } from "./src/utils/errorhandler.js";
 
 dotenv.config();
@@ -33,7 +39,7 @@ app.use(
       ) {
         return callback(null, true);
       }
-      return callback(null, true);
+      return callback(null, false);
     },
     credentials: true,
   }),
@@ -58,7 +64,7 @@ app.get("/health", (req, res) => {
 // Example:
 // https://your-backend.onrender.com/abc123
 
-app.get("/:id", redirectfromshorturl);
+app.get("/:id", redirectLimiter, redirectfromshorturl);
 
 // Must remain after all routes
 app.use(errorhandler);
@@ -66,11 +72,24 @@ app.use(errorhandler);
 const startServer = async () => {
   try {
     await connectdb();
+    startClickFlushWorker();
 
-    app.listen(PORT, "0.0.0.0", () => {
+    const server = app.listen(PORT, "0.0.0.0", () => {
       console.log(`Server running on port ${PORT}`);
       console.log(`Environment: ${process.env.NODE_ENV || "development"}`);
     });
+
+    const shutdown = async (signal) => {
+      console.log(`${signal} received, flushing clicks and shutting down...`);
+      await stopClickFlushWorker();
+      server.close(async () => {
+        await mongoose.connection.close().catch(() => {});
+        process.exit(0);
+      });
+    };
+
+    process.on("SIGINT", () => shutdown("SIGINT"));
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
   } catch (error) {
     console.error("Failed to start server:", error);
 
